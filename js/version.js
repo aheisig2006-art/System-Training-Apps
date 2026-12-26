@@ -1,6 +1,7 @@
 // Bump APP_VERSION (and VERSION in sw.js) with every release.
-export const APP_VERSION = '2.12.8';
+export const APP_VERSION = '2.12.9';
 export const WHATS_NEW = {
+  '2.12.9': 'Reminders: turn them on in Profile. You get an 11 PM heads-up when quests are open, a notice after a missed day, and urgent quests when they drop.',
   '2.12.8': 'Urgent quests: the 20 minutes start when the quest is offered. Done, declined or timed-out quests disappear. Advanced is now a training experience level (2+ years of consistent training).',
   '2.12.7': 'Urgent quests: once a day, a quick bonus quest appears at a random time. Accept it and you have 20 minutes. Declining costs nothing. Add to Home Screen prompt for new installs.',
   '2.12.6': 'Cycle tracking history is editable. Fix a logged start or end date, or log a missed start (any past day) even after a period is already on record. Remove still works.',

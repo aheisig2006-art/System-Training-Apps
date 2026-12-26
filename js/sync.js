@@ -52,6 +52,26 @@ export async function signIn() {
   provider.setCustomParameters({ prompt: 'select_account' });
   await fb.signInWithPopup(auth, provider);
 }
+// Public half of the web push key (Firebase console → Cloud Messaging → Web Push certificates).
+const VAPID_KEY = 'BJx6fU8DXzpCNlNkXREWiAQUwaUWE1DRkCTSYQZsUyTqtJDAJJiRmqpa-U2c2JfzXADzPPWGKWT7tPX5YrZTsEs';
+// Asks for notification permission and saves this device's token under the account.
+export async function enableReminders() {
+  if (!user || !db) throw new Error('Sign in first, so reminders reach your account.');
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (ios && !standalone) throw new Error('On iPhone, add THE SYSTEM to your home screen first. Then open it from the icon and turn reminders on.');
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) throw new Error('This browser cannot send reminders.');
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('Notifications are blocked. Turn them on in your phone or browser settings.');
+  const m = await import('../vendor/messaging.js');
+  const app = m.initializeApp(firebaseConfig, 'push');
+  const messaging = m.getMessaging(app);
+  const reg = await navigator.serviceWorker.ready;
+  const token = await m.getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+  if (!token) throw new Error('Could not get a notification token. Try again.');
+  await fb.setDoc(fb.doc(db, 'users/' + user.uid + '/push/' + token), { token, at: Date.now(), ua: navigator.userAgent.slice(0, 160) }, { merge: true });
+  return true;
+}
 export async function signInEmail(email, pw) { await ready(); await fb.signInWithEmailAndPassword(auth, email, pw); }
 export async function signUpEmail(email, pw) { await ready(); await fb.createUserWithEmailAndPassword(auth, email, pw); }
 export async function resetPassword(email) { await ready(); await fb.sendPasswordResetEmail(auth, email); }

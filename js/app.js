@@ -694,6 +694,7 @@ function renderProfile() {
     (removed.length ? '<div class="panel"><h1>Removed Exercises</h1>' + removed.map(r => '<div class="prow"><span>' + esc(r.day) + ': ' + esc(r.name) + '</span><button class="btn sm" data-action="restore" data-ex="' + r.id + '">Restore</button></div>').join('') + '</div>' : '') +
     '<div class="panel"><h1>Account &amp; Sync</h1>' + acct + '<p class="note">The developer records basic usage (screens, buttons, sign-in and import results) to find confusing parts. Workout numbers, weights and names are never recorded.</p></div>' +
     (isOwner(syncUser) ? '<div class="panel"><h1>New Players</h1><p class="note">See exactly what a friend goes through the first time they open the app. Nothing is saved.</p><button class="btn" data-action="preview">Preview new-player setup</button></div>' : '') +
+    '<div class="panel"><h1>Reminders</h1><p class="note">A heads-up at 11 PM if quests are still open, a penalty notice after a missed day, and urgent quests when they drop. On iPhone, add the app to your home screen first.</p><button class="btn" data-action="reminders">Turn on reminders</button></div>' +
     '<div class="panel"><h1>Backup</h1><p class="note">Your progress lives in the cloud once you sign in. A backup file is extra insurance: export one every month or so.</p>' +
       '<div class="row"><button class="btn" data-action="export">Export backup</button><label class="btn" for="importFile">Import backup</label><input type="file" id="importFile" accept="application/json" hidden></div></div>' +
     '<div class="panel"><h1>Danger Zone</h1><p class="note">Restart wipes your level, XP and streak. Training history and PRs are kept.</p><button class="btn red" data-action="restart">Restart from Level 1</button></div>' +
@@ -1155,6 +1156,7 @@ document.addEventListener('click', async e => {
     case 'quest': if (!potionClears(store, today).has(t.dataset.id)) commit(['days', today, 'checks', t.dataset.id], { done: !isChecked(store, today, t.dataset.id), at: now }); break;
     case 'potion-use': usePotion(t.dataset.id); break;
     case 'penalty': commit(['days', today, 'penaltyClear'], { on: true, at: now }); break;
+    case 'reminders': if (sync) sync.enableReminders().then(() => alert('Reminders are on.')).catch(err => alert(err.message)); break;
     case 'urgent-accept': { const u = dayRec(store, today).urgent; if (urgentState(u) === 'ready') commit(['days', today, 'urgent'], { ...u, accepted: now, at: now }); break; }
     case 'urgent-decline': { const u = dayRec(store, today).urgent; if (urgentState(u) === 'ready') commit(['days', today, 'urgent'], { ...u, declined: true, at: now }); break; }
     case 'urgent-done': { const u = dayRec(store, today).urgent; if (urgentState(u) === 'counting') commit(['days', today, 'urgent'], { ...u, done: now, at: now }); break; }
