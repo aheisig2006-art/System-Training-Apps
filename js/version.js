@@ -1,6 +1,7 @@
 // Bump APP_VERSION (and VERSION in sw.js) with every release.
-export const APP_VERSION = '2.12.6';
+export const APP_VERSION = '2.12.7';
 export const WHATS_NEW = {
+  '2.12.7': 'Urgent quests: once a day, a quick bonus quest appears at a random time. Accept it and you have 20 minutes. Declining costs nothing. Add to Home Screen prompt for new installs.',
   '2.12.6': 'Cycle tracking history is editable. Fix a logged start or end date, or log a missed start (any past day) even after a period is already on record. Remove still works.',
   '2.12.5': 'PRs now follow your plan. Gym strength and muscle plans ask for squat, bench and deadlift. Calisthenics, bodyweight and mix plans ask for push-ups, dips, pull-ups, pistol squat, muscle-up, handstand push-up and weighted pull-up. Each is one number. Rows you cannot see keep their saved values.',
   '2.12.4': 'Add and remove sets on each exercise is back. Set Break potions are gone: any you had are now Clear potions. Clear potions check off 8,000 steps, 100 push-ups or your protein target.',

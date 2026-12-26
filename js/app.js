@@ -1,5 +1,5 @@
 import { RULES, compute, dateKey, dayName, addDays, pv, isChecked, liveSets, setAt, rawSetAt, e1rm, trainingEvents, levelFromTotal, questsFor, migrateLegacy,
-  getQuests, MANDATORY_QUESTS, isSkipped, isLowDay, isPrAttempt, canSkip, skipsUsed, plannedSets, MAX_SKIPS, liftOf, cycleInfo, prE1RM, suggestWeight, POTIONS, POTION_CAP, potionEffects, potionClears, potionGrants, potionStock, potionRecs, rollPotion, penaltyQuest, periodStarts, CYCLE_PHASE, replacementOf, REPLACEMENT_ACTIVITIES, REPLACEMENT_XP } from './engine.js';
+  getQuests, MANDATORY_QUESTS, isSkipped, isLowDay, isPrAttempt, canSkip, skipsUsed, plannedSets, MAX_SKIPS, liftOf, cycleInfo, prE1RM, suggestWeight, POTIONS, POTION_CAP, potionEffects, potionClears, potionGrants, potionStock, potionRecs, rollPotion, penaltyQuest, periodStarts, CYCLE_PHASE, replacementOf, REPLACEMENT_ACTIVITIES, REPLACEMENT_XP, URGENT_WINDOW_MS, pickUrgent, urgentScheduleFor, dayRec } from './engine.js';
 import { LIFTS, getProgram, rpeFor } from './program.js';
 import { LIBRARY, generatePlan, GOALS, FOCUS, EQUIPMENT, EXPERIENCE, QUEST_PRESETS, blockWeek } from './library.js';
 import { loadStore, saveStore, putLeaf, mergeStore, local, setLocal, getAt } from './store.js';
@@ -202,7 +202,54 @@ function renderHunter() {
     '<div class="attrs">' + attr('str', 'Strength') + attr('agi', 'Agility') + attr('vit', 'Vitality') + '</div>';
 }
 
+// ---------- urgent quests ----------
+// One offer per day, stored on the day record so it syncs like everything else.
+function ensureUrgent() {
+  if (dayRec(store, today).urgent) return;
+  const prev = dayRec(store, addDays(today, -1)).urgent;
+  const pick = pickUrgent(prev && prev.id);
+  const leaf = { id: pick.id, name: pick.name, xp: pick.xp, scheduledAt: urgentScheduleFor(today), accepted: null, done: null, declined: false, at: Date.now() };
+  if (putLeaf(store, ['days', today, 'urgent'], leaf)) { saveStore(store); if (sync) sync.push(['days', today, 'urgent'], leaf); }
+}
+function urgentState(u) {
+  if (!u || u.declined) return 'none';
+  if (Date.now() < u.scheduledAt) return 'waiting';
+  if (u.done) return 'done';
+  if (u.accepted) return Date.now() < u.accepted + URGENT_WINDOW_MS ? 'counting' : 'expired';
+  return 'ready';
+}
+function renderUrgent() {
+  const u = dayRec(store, today).urgent;
+  const s = urgentState(u);
+  if (s === 'none' || s === 'waiting') return '';
+  let body, action = '';
+  if (s === 'done') {
+    body = '<span class="d">Done. +' + u.xp + ' XP bonus.</span>';
+  } else if (s === 'counting') {
+    const sec = Math.ceil((u.accepted + URGENT_WINDOW_MS - Date.now()) / 1000);
+    body = '<span class="d">Time left: ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + '</span>';
+    action = '<button class="btn sm primary" data-action="urgent-done">Done</button>';
+  } else if (s === 'expired') {
+    body = '<span class="d">Time ran out. No penalty.</span>';
+  } else {
+    body = '<span class="d">20 minutes once accepted. Skip it and nothing happens.</span>';
+    action = '<button class="btn sm primary" data-action="urgent-accept">Accept</button> <button class="btn sm" data-action="urgent-decline">Decline</button>';
+  }
+  return '<div class="panel urgent"><h1>&#9889; Urgent Quest</h1>' +
+    '<div class="quest"><span class="qt"><span class="n">' + esc(u.name) + '</span>' + body + '</span><span class="xp">+' + u.xp + ' XP</span></div>' +
+    (action ? '<div class="urgent-actions">' + action + '</div>' : '') + '</div>';
+}
+// Re-draw once the urgent quest changes state, and every second while the timer runs.
+let urgentSeen = null;
+setInterval(() => {
+  if (view !== 'quests') return;
+  const s = urgentState(dayRec(store, today).urgent);
+  if (s !== urgentSeen || s === 'counting') render();
+  urgentSeen = s;
+}, 1000);
+
 function renderQuests() {
+  ensureUrgent();
   const t = game.today;
   const prog = getProgram(store);
   let html = '';
@@ -212,6 +259,7 @@ function renderQuests() {
       '<p class="note">You missed a day. −' + RULES.MISSED_XP + ' XP and −' + RULES.HP_MISSED + ' HP were taken and your streak reset. Complete the penalty to clear the mark.</p>' +
       '<button class="quest" data-action="penalty"><span class="box"></span><span class="qt"><span class="n">' + esc(pq.name) + '</span><span class="d">' + esc(pq.desc) + '</span></span></button></div>';
   }
+  html += renderUrgent();
   let restLine;
   if (t.declaredRest) restLine = '<div class="restbox on"><b>Rest day.</b> Every quest is excused today' + (t.paidRest ? ' (−' + RULES.EXTRA_REST_XP + ' XP, extra rest day this week)' : ' (free rest day this week)') + '. Your streak is safe. <button class="btn sm" data-action="unrest">Cancel rest day</button></div>';
   else if (t.weekend) restLine = '<div class="restbox on"><b>Weekend: automatic rest day.</b> Quests are optional. Clear them all and it still counts toward your streak.</div>';
@@ -1108,6 +1156,9 @@ document.addEventListener('click', async e => {
     case 'quest': if (!potionClears(store, today).has(t.dataset.id)) commit(['days', today, 'checks', t.dataset.id], { done: !isChecked(store, today, t.dataset.id), at: now }); break;
     case 'potion-use': usePotion(t.dataset.id); break;
     case 'penalty': commit(['days', today, 'penaltyClear'], { on: true, at: now }); break;
+    case 'urgent-accept': { const u = dayRec(store, today).urgent; if (urgentState(u) === 'ready') commit(['days', today, 'urgent'], { ...u, accepted: now, at: now }); break; }
+    case 'urgent-decline': { const u = dayRec(store, today).urgent; if (urgentState(u) === 'ready') commit(['days', today, 'urgent'], { ...u, declined: true, at: now }); break; }
+    case 'urgent-done': { const u = dayRec(store, today).urgent; if (urgentState(u) === 'counting') commit(['days', today, 'urgent'], { ...u, done: now, at: now }); break; }
     case 'rest': {
       const msg = game.restCostToday ? 'Take an extra rest day? It costs ' + RULES.EXTRA_REST_XP + ' XP. All quests are excused and your streak is kept.' : 'Use your free rest day for this week? All quests are excused and your streak is kept.';
       if (confirm(msg)) commit(['days', today, 'rest'], { on: true, at: now });
@@ -1368,6 +1419,39 @@ setInterval(() => { if (dateKey() !== today) refresh(); }, 30000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') { refresh(); if (swReg) swReg.update().catch(() => {}); }
 });
+
+// ---------- add to home screen ----------
+// Shown once per device: until dismissed, or until the app runs from the home screen.
+(function installCard() {
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (standalone || local().installDismissed) return;
+  window.addEventListener('appinstalled', () => setLocal({ installDismissed: true }));
+  const card = (text, goLabel, onGo) => {
+    const b = $('banner');
+    if (!b.hidden) return; // the update banner comes first
+    b.innerHTML = '<span>' + text + '</span>' + (onGo ? '<button class="btn sm primary" id="insGo">' + goLabel + '</button>' : '') + '<button class="btn sm" id="insNo">Not now</button>';
+    b.hidden = false;
+    $('insNo').onclick = () => { b.hidden = true; setLocal({ installDismissed: true }); };
+    if (onGo) $('insGo').onclick = onGo;
+  };
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua)) {
+    const inSafari = !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+    setTimeout(() => card(inSafari
+      ? 'Install THE SYSTEM: tap Share (the square with an arrow), then Add to Home Screen.'
+      : 'Open this page in Safari first, then tap Share and Add to Home Screen.'), 1500);
+  } else {
+    let deferred = null;
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferred = e;
+      setTimeout(() => card('Install THE SYSTEM to your home screen.', 'Install', () => {
+        deferred.prompt();
+        deferred.userChoice.finally(() => { $('banner').hidden = true; setLocal({ installDismissed: true }); });
+      }), 1500);
+    });
+  }
+})();
 
 // ---------- updates ----------
 let swReg = null;

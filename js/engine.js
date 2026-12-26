@@ -60,6 +60,30 @@ export function penaltyQuest(key) {
   const n = Math.round(parse(key).getTime() / 86400000);
   return PENALTY_QUESTS[((n % PENALTY_QUESTS.length) + PENALTY_QUESTS.length) % PENALTY_QUESTS.length];
 }
+// ---------- urgent quests ----------
+// A bonus, never a cost: declining or letting one run out takes nothing.
+export const URGENT_WINDOW_MS = 20 * 60 * 1000;   // time to finish once accepted
+export const URGENT_POOL = [
+  { id: 'u-burpees',  name: '20 burpees',           xp: 50 },
+  { id: 'u-pushups',  name: '20 push-ups',          xp: 30 },
+  { id: 'u-squats',   name: '30 air squats',        xp: 30 },
+  { id: 'u-plank',    name: '3 minutes of plank',   xp: 30 },
+  { id: 'u-situps',   name: '50 sit-ups',           xp: 30 },
+  { id: 'u-crunches', name: '50 crunches',          xp: 30 },
+  { id: 'u-climbers', name: '40 mountain climbers', xp: 30 },
+  { id: 'u-jacks',    name: '100 jumping jacks',    xp: 25 }
+];
+// Random pick that never repeats the previous day's quest.
+export function pickUrgent(prevId, r = Math.random()) {
+  const pool = URGENT_POOL.filter(q => q.id !== prevId);
+  return pool[Math.floor(r * pool.length)];
+}
+// A random moment between 9:00 and 20:00 local time on the given day.
+export function urgentScheduleFor(key, r = Math.random()) {
+  const [y, m, d] = key.split('-').map(Number);
+  const start = new Date(y, m - 1, d, 9).getTime();
+  return start + Math.floor(r * 11 * 60 * 60 * 1000);
+}
 export function addDays(key, n) { const d = parse(key); d.setDate(d.getDate() + n); return dateKey(d); }
 export function weekday(key) { return parse(key).getDay(); } // 0 = Sunday
 export function isWeekend(key) { const w = weekday(key); return w === 0 || w === 6; }
@@ -338,6 +362,8 @@ export function compute(store, today = dateKey(), now = Date.now(), hpFrom = RUL
 
     let delta = getQuests(store, d).filter(q => doneIds.includes(q.id)).reduce((a, q) => a + q.xp, 0) + (tByDay[d] || 0) + (fx.xpByDay[d] || 0)
       - ((rec.questCuts && rec.questCuts.n) || 0) * RULES.QUEST_CUT_XP;
+    // Urgent quest bonus: counts only once it was finished. Never a penalty.
+    if (rec.urgent && rec.urgent.done && rec.urgent.xp) delta += rec.urgent.xp;
     let streakBonus = false;
     if (status === 'cleared') {
       delta += RULES.BONUS_XP;
