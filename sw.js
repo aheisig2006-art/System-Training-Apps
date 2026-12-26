@@ -1,5 +1,5 @@
 // Bump VERSION (and APP_VERSION in js/version.js) with every release.
-const VERSION = '2.12.9';
+const VERSION = '2.12.10';
 const CACHE = 'system-' + VERSION;
 const ASSETS = [
   './', './index.html', './app.css', './manifest.webmanifest',
@@ -36,9 +36,8 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     caches.open(CACHE).then(cache =>
       cache.match(e.request, { ignoreSearch: true }).then(cached => {
-        // App code comes from this version's cache so a half-updated mix can't happen;
-        // pages (and anything not cached yet) go to the network first.
-        if (cached && e.request.mode !== 'navigate') return cached;
+        // Network first, so a phone that already has the app picks up each new build
+        // on its next load. The cached copy is only the offline fallback.
         return fetch(e.request)
           .then(res => { if (res.ok && e.request.mode !== 'navigate') cache.put(e.request, res.clone()); return res; })
           .catch(() => cached || cache.match('./index.html'));
