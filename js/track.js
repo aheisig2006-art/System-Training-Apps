@@ -55,8 +55,15 @@ export async function flush() {
   } finally { flushing = false; }
 }
 
+// How the app is being run: from the home screen ("app") or in a browser tab ("browser"),
+// the phone type, and whether reminders are allowed on this device.
+const standaloneNow = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const platform = () => /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
+const notifState = () => ('Notification' in window) ? Notification.permission : 'unsupported';
+
 // Time on the app: one "away" event per stretch the tab was visible.
-track('open', {});
+track('open', { mode: standaloneNow() ? 'app' : 'browser', plat: platform(), notif: notifState() });
+window.addEventListener('appinstalled', () => track('installed', { plat: platform() }));
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     track('away', { secs: Math.round((Date.now() - activeFrom) / 1000) });

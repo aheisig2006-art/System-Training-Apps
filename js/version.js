@@ -1,5 +1,5 @@
 // Bump APP_VERSION (and VERSION in sw.js) with every release.
-export const APP_VERSION = '2.12.11';
+export const APP_VERSION = '2.12.12';
 export const WHATS_NEW = {
   '2.12.11': 'Fixed the database error on startup. Sync still works; it just does not keep an offline copy.',
   '2.12.10': 'Fixed the app getting stuck on an old version on some phones. Reminders can be turned on from Profile.',

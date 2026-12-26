@@ -1454,6 +1454,35 @@ document.addEventListener('visibilitychange', () => {
   }
 })();
 
+// ---------- reminders card ----------
+// Once signed in, on the home-screen app (iPhone only allows reminders from there).
+// The browser only shows the permission prompt after a tap, so the card has a button.
+// "Not now" hides it for good on this device.
+function reminderCard() {
+  if (!sync || !sync.currentUser() || !('Notification' in window)) return;
+  if (Notification.permission !== 'default' || local().notifDismissed) return;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (ios && !standalone) return;
+  const b = $('banner');
+  if (!b.hidden) return; // another card is showing; this one comes on a later open
+  b.innerHTML = '<span>Turn on reminders: an 11 PM heads-up when quests are open, and urgent quests.</span>' +
+    '<button class="btn sm primary" id="remGo">Turn on</button><button class="btn sm" id="remNo">Not now</button>';
+  b.hidden = false;
+  $('remNo').onclick = () => { b.hidden = true; setLocal({ notifDismissed: true }); track('notif_card', { a: 'later' }); };
+  $('remGo').onclick = () => {
+    // Call straight from the tap so the browser allows its permission prompt.
+    sync.enableReminders().then(() => {
+      b.hidden = true; track('notif_card', { a: 'on' });
+    }).catch(err => {
+      $('banner').innerHTML = '<span>' + esc(err.message) + '</span><button class="btn sm" id="remClose">OK</button>';
+      $('remClose').onclick = () => { $('banner').hidden = true; };
+      track('notif_card', { a: 'fail' });
+    });
+  };
+  track('notif_card', { a: 'shown' });
+}
+
 // ---------- updates ----------
 let swReg = null;
 let updating = false;
@@ -1508,6 +1537,7 @@ import('./sync.js').then(mod => {
       renderHunter();
       if (view === 'profile') renderProfile();
       if (u) flush();
+      if (u && userChanged) setTimeout(reminderCard, 4000);
       if (userChanged) renderOverlay();
     }
   });
