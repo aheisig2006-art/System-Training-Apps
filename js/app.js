@@ -211,41 +211,40 @@ function ensureUrgent() {
   const leaf = { id: pick.id, name: pick.name, xp: pick.xp, scheduledAt: urgentScheduleFor(today), accepted: null, done: null, declined: false, at: Date.now() };
   if (putLeaf(store, ['days', today, 'urgent'], leaf)) { saveStore(store); if (sync) sync.push(['days', today, 'urgent'], leaf); }
 }
+function urgentExpiry(u) { return u.scheduledAt + URGENT_WINDOW_MS; }
+// waiting: not offered yet. ready: offered, not answered. counting: accepted, still on screen.
+// none: gone (declined, finished, or the 20 minutes ran out). Gone means no points and no penalty.
 function urgentState(u) {
-  if (!u || u.declined) return 'none';
-  if (Date.now() < u.scheduledAt) return 'waiting';
-  if (u.done) return 'done';
-  if (u.accepted) return Date.now() < u.accepted + URGENT_WINDOW_MS ? 'counting' : 'expired';
-  return 'ready';
+  if (!u || u.declined || u.done) return 'none';
+  const now = Date.now();
+  if (now < u.scheduledAt) return 'waiting';
+  if (now >= urgentExpiry(u)) return 'none';
+  return u.accepted ? 'counting' : 'ready';
+}
+function countdownText(u) {
+  const sec = Math.max(0, Math.ceil((urgentExpiry(u) - Date.now()) / 1000));
+  return 'Time left ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
 }
 function renderUrgent() {
   const u = dayRec(store, today).urgent;
   const s = urgentState(u);
-  if (s === 'none' || s === 'waiting') return '';
-  let body, action = '';
-  if (s === 'done') {
-    body = '<span class="d">Done. +' + u.xp + ' XP bonus.</span>';
-  } else if (s === 'counting') {
-    const sec = Math.ceil((u.accepted + URGENT_WINDOW_MS - Date.now()) / 1000);
-    body = '<span class="d">Time left: ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + '</span>';
-    action = '<button class="btn sm primary" data-action="urgent-done">Done</button>';
-  } else if (s === 'expired') {
-    body = '<span class="d">Time ran out. No penalty.</span>';
-  } else {
-    body = '<span class="d">20 minutes once accepted. Skip it and nothing happens.</span>';
-    action = '<button class="btn sm primary" data-action="urgent-accept">Accept</button> <button class="btn sm" data-action="urgent-decline">Decline</button>';
-  }
+  if (s !== 'ready' && s !== 'counting') return '';
+  const action = s === 'ready'
+    ? '<button class="btn sm primary" data-action="urgent-accept">Accept</button> <button class="btn sm" data-action="urgent-decline">Decline</button>'
+    : '<button class="btn sm primary" data-action="urgent-done">Done</button>';
+  const hint = s === 'ready' ? 'Accept or decline. Gone when the timer runs out.' : 'Mark it done before the timer runs out.';
   return '<div class="panel urgent"><h1>&#9889; Urgent Quest</h1>' +
-    '<div class="quest"><span class="qt"><span class="n">' + esc(u.name) + '</span>' + body + '</span><span class="xp">+' + u.xp + ' XP</span></div>' +
-    (action ? '<div class="urgent-actions">' + action + '</div>' : '') + '</div>';
+    '<div class="quest"><span class="qt"><span class="n">' + esc(u.name) + '</span><span class="d">' + hint + ' <b data-countdown>' + countdownText(u) + '</b></span></span><span class="xp">+' + u.xp + ' XP</span></div>' +
+    '<div class="urgent-actions">' + action + '</div></div>';
 }
-// Re-draw once the urgent quest changes state, and every second while the timer runs.
+// Re-draw when the state changes; tick the countdown in place so taps aren't lost.
 let urgentSeen = null;
 setInterval(() => {
   if (view !== 'quests') return;
-  const s = urgentState(dayRec(store, today).urgent);
-  if (s !== urgentSeen || s === 'counting') render();
-  urgentSeen = s;
+  const u = dayRec(store, today).urgent;
+  const s = urgentState(u);
+  if (s !== urgentSeen) { urgentSeen = s; render(); return; }
+  if ((s === 'ready' || s === 'counting') && u) document.querySelectorAll('[data-countdown]').forEach(el => { el.textContent = countdownText(u); });
 }, 1000);
 
 function renderQuests() {

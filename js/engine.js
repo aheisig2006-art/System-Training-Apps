@@ -362,8 +362,9 @@ export function compute(store, today = dateKey(), now = Date.now(), hpFrom = RUL
 
     let delta = getQuests(store, d).filter(q => doneIds.includes(q.id)).reduce((a, q) => a + q.xp, 0) + (tByDay[d] || 0) + (fx.xpByDay[d] || 0)
       - ((rec.questCuts && rec.questCuts.n) || 0) * RULES.QUEST_CUT_XP;
-    // Urgent quest bonus: counts only once it was finished. Never a penalty.
-    if (rec.urgent && rec.urgent.done && rec.urgent.xp) delta += rec.urgent.xp;
+    // Urgent quest bonus: counts only if it was accepted and finished inside its 20 minutes, which start when it is offered. Never a penalty.
+    const uq = rec.urgent;
+    if (uq && uq.done && uq.accepted && uq.xp && uq.accepted <= uq.scheduledAt + URGENT_WINDOW_MS && uq.done <= uq.scheduledAt + URGENT_WINDOW_MS) delta += uq.xp;
     let streakBonus = false;
     if (status === 'cleared') {
       delta += RULES.BONUS_XP;
