@@ -145,7 +145,8 @@ export const FOCUS = {
 };
 export const EXPERIENCE = {
   beginner: { label: 'Beginner', desc: 'Under a year of consistent training' },
-  intermediate: { label: 'Intermediate', desc: 'A year or more, know the main lifts' }
+  intermediate: { label: 'Intermediate', desc: 'A year or more, know the main lifts' },
+  advanced: { label: 'Advanced', desc: '2+ years of consistent training' }
 };
 // RP-style weekly hard-set ranges [MEV, MRV] per muscle.
 export const LANDMARKS = { chest: [8, 20], back: [10, 22], shoulders: [8, 22], biceps: [8, 20], triceps: [6, 18], quads: [8, 18], hams: [6, 16], glutes: [4, 16], calves: [8, 16], core: [4, 16] };
