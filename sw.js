@@ -1,5 +1,5 @@
 // Bump VERSION (and APP_VERSION in js/version.js) with every release.
-const VERSION = '2.12.8';
+const VERSION = '2.12.9';
 const CACHE = 'system-' + VERSION;
 const ASSETS = [
   './', './index.html', './app.css', './manifest.webmanifest',
@@ -45,4 +45,24 @@ self.addEventListener('fetch', e => {
       })
     )
   );
+});
+
+// Push notifications (reminders, penalty notices, urgent quests).
+self.addEventListener('push', e => {
+  let p = {};
+  try { p = e.data ? e.data.json() : {}; } catch (err) { p = {}; }
+  const n = p.notification || (p.data && p.data.notification) || p.data || {};
+  const url = (p.fcmOptions && p.fcmOptions.link) || (p.data && p.data.url) || './';
+  e.waitUntil(self.registration.showNotification(n.title || 'THE SYSTEM', {
+    body: n.body || '', icon: './icons/icon-192.png', badge: './icons/icon-192.png',
+    tag: (p.data && p.data.tag) || n.tag || undefined, data: { url }
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const w = list.find(c => c.url.startsWith(self.registration.scope));
+    return w ? w.focus() : self.clients.openWindow(url);
+  }));
 });
