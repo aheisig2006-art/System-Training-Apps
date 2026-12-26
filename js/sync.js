@@ -32,11 +32,9 @@ export async function initSync(h) {
   } catch (e) { status('unavailable'); return; }
   const app = fb.initializeApp(firebaseConfig);
   auth = fb.getAuth(app);
-  try {
-    db = fb.initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) });
-  } catch (e) {
-    db = fb.initializeFirestore(app, { ignoreUndefinedProperties: true });
-  }
+  // In-memory Firestore cache: the offline IndexedDB cache clashed with an older database
+  // on some phones ("requested version (1) is less than existing version (2)"). Sync still works online.
+  db = fb.initializeFirestore(app, { ignoreUndefinedProperties: true });
   fb.onAuthStateChanged(auth, u => {
     stopListening();
     user = u;
