@@ -591,7 +591,7 @@ export function cycleInfo(store, today = dateKey()) {
   const history = starts.slice(-6).map((d, i, arr) => {
     const e = store.days[d].period.end;
     const ok = e && e >= d && e <= today;
-    return { date: d, length: i < arr.length - 1 ? diffDays(d, arr[i + 1]) : null, periodDays: ok ? spanOf(d, e) : null };
+    return { date: d, end: ok ? e : null, length: i < arr.length - 1 ? diffDays(d, arr[i + 1]) : null, periodDays: ok ? spanOf(d, e) : null };
   }).reverse();
   return { on: true, known: true, day, length, periodDays, periodEnd, phaseKey, phase: CYCLE_PHASE[phaseKey].label,
     noMax, inPeriodWeek, heavyFrom, nextStart, lastStart: last, estimated: !gaps.length, manual: !gaps.length && !!manual,

@@ -270,6 +270,26 @@ function lastSetFor(e) {
 const upper = reps => { const n = String(reps).match(/\d+/g); return n ? +n[n.length - 1] : 0; };
 
 let cycDetails = false;
+// Fix a logged start: move it to another date (keeps its end if the end still follows the new start).
+function moveCycleStart(oldD, newD) {
+  const now = Date.now();
+  const rec = store.days[oldD] && store.days[oldD].period;
+  if (!rec || !rec.on || !newD || newD === oldD) return refresh();
+  if (newD > today) { alert("A period start can't be in the future."); return refresh(); }
+  if (store.days[newD] && store.days[newD].period && store.days[newD].period.on) { alert('There is already a period start on ' + prettyDate(newD) + '.'); return refresh(); }
+  const leaf = { on: true, at: now };
+  if (rec.end && rec.end >= newD) leaf.end = rec.end;
+  commitMany([[['days', oldD, 'period'], { on: false, at: now }], [['days', newD, 'period'], leaf]]);
+}
+// Set or clear the end date of a logged period.
+function setCycleEnd(startD, endD) {
+  const rec = store.days[startD] && store.days[startD].period;
+  if (!rec || !rec.on) return refresh();
+  if (endD && (endD < startD || endD > today)) { alert('The end date has to be on or after the start and no later than today.'); return refresh(); }
+  const leaf = { on: true, at: Date.now() };
+  if (endD) leaf.end = endD;
+  commit(['days', startD, 'period'], leaf);
+}
 const CYCLE_HEAVY_NOTE = { follicular: 'Follicular: good window for heavy work and PR attempts.', ovulation: 'Ovulation: heavy work is fine.', luteal: 'Luteal: heavy work is fine; recovery can run slower.' };
 const CYCLE_LEGEND = [['m', 'menstrual · no max'], ['f', 'follicular'], ['o', 'ovulation'], ['l', 'luteal'], ['n', 'late luteal / PMS · no max']];
 function lastPeriodStart() { const s = periodStarts(store).filter(d => d <= today); return s[s.length - 1] || null; }
@@ -303,9 +323,15 @@ function cycleHtml(ci) {
       : '<div class="cycgo">' + (CYCLE_HEAVY_NOTE[ci.phaseKey] || 'Heavy work is fine.') + ' The next no-max window starts around <b>' + prettyDate(ci.noMaxFrom) + '</b>.</div>');
   let details = '';
   if (cycDetails) {
-    details = '<div class="cychist"><b>Logged starts</b>' + ci.history.map(h => '<div class="prow"><span>' + prettyDate(h.date) +
-      (h.periodDays ? ' <span class="muted">· ' + h.periodDays + '-day period</span>' : '') +
-      (h.length ? ' <span class="muted">· ' + h.length + '-day cycle</span>' : ' <span class="muted">· current</span>') + '</span><button class="btn xs red" data-action="perioddel" data-date="' + h.date + '" aria-label="Remove ' + h.date + '">Remove</button></div>').join('') +
+    details = '<div class="cychist"><b>Logged starts</b>' +
+      '<p class="note">Log a missed start, or fix a date below. Changing a start moves it; clearing an end date reopens the period.</p>' +
+      '<div class="row"><label class="note" for="pastPeriod" style="align-self:center;margin:0">Past start date:</label><input id="pastPeriod" type="date" max="' + today + '" value="' + addDays(today, -1) + '" aria-label="Past period start date" style="width:auto"><button class="btn sm" data-action="pastperiod">Log it</button></div>' +
+      ci.history.map(h => '<div class="cychrow">' +
+        '<div class="row" style="margin-top:6px">' +
+          '<label class="note" style="align-self:center;margin:0">Start <input type="date" max="' + today + '" value="' + h.date + '" data-cycstart="' + h.date + '" aria-label="Start date" style="width:auto"></label>' +
+          '<label class="note" style="align-self:center;margin:0">End <input type="date" min="' + h.date + '" max="' + today + '" value="' + (h.end || '') + '" data-cycend="' + h.date + '" aria-label="End date" style="width:auto"></label>' +
+          '<button class="btn xs red" data-action="perioddel" data-date="' + h.date + '" aria-label="Remove ' + h.date + '">Remove</button></div>' +
+        '<div class="note">' + (h.periodDays ? h.periodDays + '-day period' : 'period not ended') + (h.length ? ' · ' + h.length + '-day cycle' : ' · current') + '</div></div>').join('') +
       (ci.estimated ? '<div class="row"><label class="note" for="cycleLen" style="align-self:center;margin:0">Usual cycle length:</label><input id="cycleLen" type="number" min="21" max="40" placeholder="28" value="' + (pv(store, 'cycleLen', '') || '') + '" style="width:80px"> <span class="note" style="align-self:center;margin:0">days (used until you log a second start)</span></div>' : '<p class="note">Cycle length is the average of your logged cycles.</p>') + '</div>';
   }
   return '<div class="panel cyc">' +
@@ -1191,7 +1217,9 @@ document.addEventListener('click', async e => {
     case 'periodendundo': { const s0 = lastPeriodStart(); if (s0) commit(['days', s0, 'period'], { on: true, at: now }); break; }
     case 'pastperiod': {
       const v = $('pastPeriod').value;
-      if (v && v <= today) { commitMany([[['days', v, 'period'], { on: true, at: now }], [['profile', 'cycle'], { v: true, at: now }]]); }
+      if (!v || v > today) break;
+      if (store.days[v] && store.days[v].period && store.days[v].period.on) { alert('There is already a period start on ' + prettyDate(v) + '.'); break; }
+      commitMany([[['days', v, 'period'], { on: true, at: now }], [['profile', 'cycle'], { v: true, at: now }]]);
       break;
     }
     case 'perioddel': if (confirm('Remove the period start on ' + prettyDate(t.dataset.date) + '?')) commit(['days', t.dataset.date, 'period'], { on: false, at: now }); break;
@@ -1282,6 +1310,8 @@ document.addEventListener('change', e => {
   if (t.dataset && t.dataset.quest && wiz) { if (t.checked) wiz.d.quests.add(t.dataset.quest); else wiz.d.quests.delete(t.dataset.quest); renderOverlay(); }
   if (t.id === 'wizBar' && wiz) wiz.d.pullupBar = t.checked;
   if (t.id === 'cycleToggle') setProfile('cycle', t.checked);
+  if (t.dataset && t.dataset.cycstart) moveCycleStart(t.dataset.cycstart, t.value);
+  if (t.dataset && t.dataset.cycend) setCycleEnd(t.dataset.cycend, t.value);
   if (t.id === 'cycleLen') { const n = parseInt(t.value, 10); setProfile('cycleLen', n >= 21 && n <= 40 ? n : null); }
   if (t.id === 'nameInput') { const v = t.value.trim(); if (v) setProfile('name', v); }
   if (t.id === 'importFile' && t.files[0]) { importBackup(t.files[0]); t.value = ''; }
