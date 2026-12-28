@@ -1,6 +1,7 @@
 // Bump APP_VERSION (and VERSION in sw.js) with every release.
-export const APP_VERSION = '2.12.12';
+export const APP_VERSION = '2.12.13';
 export const WHATS_NEW = {
+  '2.12.13': 'Urgent quests now show as their own card on every tab while the 20 minutes run, so tapping a notification always finds it.',
   '2.12.11': 'Fixed the database error on startup. Sync still works; it just does not keep an offline copy.',
   '2.12.10': 'Fixed the app getting stuck on an old version on some phones. Reminders can be turned on from Profile.',
   '2.12.9': 'Reminders: turn them on in Profile. You get an 11 PM heads-up when quests are open, a notice after a missed day, and urgent quests when they drop.',

@@ -164,6 +164,7 @@ function render() {
   else if (view === 'training') renderTraining();
   else renderProfile();
   renderOverlay();
+  renderUrgentDock();
 }
 
 function syncLabel() {
@@ -225,25 +226,30 @@ function countdownText(u) {
   const sec = Math.max(0, Math.ceil((urgentExpiry(u) - Date.now()) / 1000));
   return 'Time left ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
 }
-function renderUrgent() {
+// The urgent quest is its own floating field, shown on every tab while it is live,
+// so a notification tap always finds it. It vanishes when answered, finished or timed out.
+function renderUrgentDock() {
+  let dock = document.getElementById('urgentDock');
+  if (!dock) { dock = document.createElement('div'); dock.id = 'urgentDock'; document.body.appendChild(dock); }
   const u = dayRec(store, today).urgent;
   const s = urgentState(u);
-  if (s !== 'ready' && s !== 'counting') return '';
+  if (s !== 'ready' && s !== 'counting') { dock.hidden = true; dock.innerHTML = ''; return; }
   const action = s === 'ready'
     ? '<button class="btn sm primary" data-action="urgent-accept">Accept</button> <button class="btn sm" data-action="urgent-decline">Decline</button>'
     : '<button class="btn sm primary" data-action="urgent-done">Done</button>';
   const hint = s === 'ready' ? 'Accept or decline. Gone when the timer runs out.' : 'Mark it done before the timer runs out.';
-  return '<div class="panel urgent"><h1>&#9889; Urgent Quest</h1>' +
+  dock.hidden = false;
+  dock.innerHTML = '<div class="panel urgent"><h1>&#9889; Urgent Quest</h1>' +
     '<div class="quest"><span class="qt"><span class="n">' + esc(u.name) + '</span><span class="d">' + hint + ' <b data-countdown>' + countdownText(u) + '</b></span></span><span class="xp">+' + u.xp + ' XP</span></div>' +
     '<div class="urgent-actions">' + action + '</div></div>';
 }
-// Re-draw when the state changes; tick the countdown in place so taps aren't lost.
+// Redraw the dock when the state changes; tick the countdown in place so taps aren't lost.
 let urgentSeen = null;
 setInterval(() => {
-  if (view !== 'quests') return;
+  ensureUrgent();
   const u = dayRec(store, today).urgent;
   const s = urgentState(u);
-  if (s !== urgentSeen) { urgentSeen = s; render(); return; }
+  if (s !== urgentSeen) { urgentSeen = s; renderUrgentDock(); return; }
   if ((s === 'ready' || s === 'counting') && u) document.querySelectorAll('[data-countdown]').forEach(el => { el.textContent = countdownText(u); });
 }, 1000);
 
@@ -258,7 +264,6 @@ function renderQuests() {
       '<p class="note">You missed a day. −' + RULES.MISSED_XP + ' XP and −' + RULES.HP_MISSED + ' HP were taken and your streak reset. Complete the penalty to clear the mark.</p>' +
       '<button class="quest" data-action="penalty"><span class="box"></span><span class="qt"><span class="n">' + esc(pq.name) + '</span><span class="d">' + esc(pq.desc) + '</span></span></button></div>';
   }
-  html += renderUrgent();
   let restLine;
   if (t.declaredRest) restLine = '<div class="restbox on"><b>Rest day.</b> Every quest is excused today' + (t.paidRest ? ' (−' + RULES.EXTRA_REST_XP + ' XP, extra rest day this week)' : ' (free rest day this week)') + '. Your streak is safe. <button class="btn sm" data-action="unrest">Cancel rest day</button></div>';
   else if (t.weekend) restLine = '<div class="restbox on"><b>Weekend: automatic rest day.</b> Quests are optional. Clear them all and it still counts toward your streak.</div>';

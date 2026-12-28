@@ -297,3 +297,7 @@ pre.example{text-align:left;background:#06070d;border:1px dashed #2a3368;border-
 
 .urgent-actions { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
 .urgent .quest { cursor: default; }
+/* Urgent quest field: floats over every tab while its 20 minutes run. */
+#urgentDock { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); width: min(440px, calc(100% - 24px)); z-index: 20; }
+#urgentDock[hidden] { display: none; }
+#urgentDock .panel { margin: 0; box-shadow: 0 0 6px var(--frame), 0 0 28px rgba(155,92,255,.45), inset 0 0 0 1px rgba(255,255,255,.14); }
